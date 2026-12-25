@@ -2,7 +2,7 @@
     <PropertyGroup>
         <TSName>Jolly_Mod</TSName>
         <TSAuthor>AuriRex</TSAuthor>
-        <TSVersion>1.0.0</TSVersion> <!-- TSVersion empty = GitInfo used instead (if available; check nuget) -->
+        <TSVersion>1.0.1</TSVersion> <!-- TSVersion empty = GitInfo used instead (if available; check nuget) -->
         <TSWebsite>https://github.com/AuriRex/GTFO_JollyMod</TSWebsite>
         <TSDescription>Christmas has arrived in The Complex. Festive decorations and holiday cheer appear in the spirit of the season.</TSDescription>
     </PropertyGroup>

@@ -308,7 +308,7 @@ public static class Patches
     {
         public static bool Prefix(MaterialRef __instance)
         {
-            return IsOurs(__instance);
+            return !IsOurs(__instance);
         }
     }
     
@@ -318,7 +318,7 @@ public static class Patches
     {
         public static bool Prefix(MaterialRef __instance)
         {
-            return IsOurs(__instance);
+            return !IsOurs(__instance);
         }
     }
 }
