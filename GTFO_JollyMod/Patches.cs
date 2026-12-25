@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Enemies;
 using GameData;
 using JollyMod;
@@ -5,11 +7,14 @@ using HarmonyLib;
 using LevelGeneration;
 using Player;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace JollyMod;
 
 public static class Patches
 {
+    internal const string XMAS_HAT_OBJ_NAME = "XMas_Hat_Parent_To_Head(Clone)";
+    
     [HarmonyWrapSafe]
     [HarmonyPatch(typeof(GameDataInit), nameof(GameDataInit.Initialize))]
     internal static class GameDataInit__Initialize__Patch
@@ -34,15 +39,71 @@ public static class Patches
             var enemyAgent = __result.GetComponentInChildren<EnemyAgent>(includeInactive: true);
             var headOrNeck = enemyAgent?.Anim?.GetBoneTransform(isHeadRemoved ? HumanBodyBones.Neck : HumanBodyBones.Head);
 
-            if (headOrNeck == null)
+            var position = Vector3.zero;
+            var rotation = Quaternion.Euler(0, 0, 60);
+            var scale = Vector3.one;
+
+            if (data.name.Contains("Pouncer"))
             {
-                Plugin.L.LogWarning("Head is null!! Not very jolly ... :(");
+                rotation = Quaternion.Euler(300, 0, 0);
+            }
+
+            if (data.name.Contains("Shadow"))
+            {
+                Plugin.L.LogDebug("Ignoring shadow enemy, no jolly for them!!");
                 return;
             }
             
-            var hatClone = Object.Instantiate(Plugin.hat, headOrNeck);
-            hatClone.transform.localPosition = Vector3.zero;
-            hatClone.transform.localRotation = Quaternion.Euler(0, 0, 60);
+            if (headOrNeck == null)
+            {
+                var bounds = new Bounds();
+                foreach (var renderer in __result.GetComponentsInChildren<MeshRenderer>())
+                {
+                    bounds.Encapsulate(renderer.bounds);
+                }
+                
+                headOrNeck = __result.transform;
+
+                rotation = Quaternion.identity;
+                
+                var posMod = 1f;
+                var posOffset = 0f;
+                var scaleMod = 4f;
+                if (data.name.Contains("Flyer_Big"))
+                {
+                    posMod = 1.8f;
+                    rotation = Quaternion.Euler(30, 0, 0);
+                    scaleMod = 5;
+                }
+                else if (data.name.Contains("Flyer"))
+                {
+                    posMod = 0.25f;
+                }
+                else if (data.name.Contains("SquidBoss_Big"))
+                {
+                    posOffset = 50f;
+                    posMod = 0f;
+                    scaleMod = 100f;
+                }
+                else if (data.name.Contains("Squid"))
+                {
+                    posOffset = 50f;
+                    posMod = 0f;
+                    scaleMod = 100f;
+                }
+                
+                position = __result.transform.position + Vector3.up * bounds.extents.y * 0.9f * posMod + Vector3.up * posOffset;
+                scale = Vector3.one * scaleMod;
+                
+                Plugin.L.LogDebug("Head is null!! Not very jolly ... :(");
+                //return;
+            }
+            
+            var hatClone = Plugin.GibHatNow(headOrNeck);
+            var hatTrans = hatClone.transform;
+            hatTrans.localPosition = position;
+            hatTrans.localRotation = rotation;
+            hatTrans.localScale = scale;
         }
     }
     
@@ -53,7 +114,7 @@ public static class Patches
     {
         public static void Postfix(CD_EnemyHeadDestroyed __instance)
         {
-            var hat = __instance.transform.FindChild("XMas_Hat_Parent_To_Head(Clone)");
+            var hat = __instance.transform.FindChild(XMAS_HAT_OBJ_NAME);
 
             if (hat == null)
                 return;
@@ -69,10 +130,34 @@ public static class Patches
     {
         public static void Postfix(PlayerAgent __instance)
         {
-            if (__instance.IsLocallyOwned)
+            if (__instance == null || __instance.IsLocallyOwned)
+                return;
+
+            var head = __instance.AnimatorBody.GetBoneTransform(HumanBodyBones.Head);
+
+            if (head == null)
                 return;
             
-            // TODO: Players
+            if (head.FindChild(XMAS_HAT_OBJ_NAME) != null)
+                return;
+            
+            var hatClone = Plugin.GibHatNow(head);
+            var hatTrans = hatClone.transform;
+            hatTrans.localPosition = Vector3.zero;
+            hatTrans.localRotation = Quaternion.identity;
+            hatTrans.localScale = Vector3.one * 0.9f;
+        }
+    }
+    
+    // public void ResetSystem()
+    [HarmonyWrapSafe]
+    [HarmonyPatch(typeof(AmbientParticles), nameof(AmbientParticles.ResetSystem))]
+    internal static class AmbientParticles__ResetSystem__Patch
+    {
+        public static void Postfix(AmbientParticles __instance)
+        {
+            __instance.material.SetTexture("_MainTex", Plugin.snowflake);
+            __instance.m_runtimeMaterial.SetTexture("_MainTex", Plugin.snowflake);
         }
     }
     
@@ -115,5 +200,125 @@ public static class Patches
         var clone2 = Object.Instantiate(prefab, parent);
         clone2.transform.localPosition = new Vector3(0, 0, -0.5f);
         clone2.transform.localRotation = Quaternion.Euler(0, 180, 0);
+    }
+
+    // WIP Shadow render code, seems like I am missing something - does not work o7
+    /*
+    private static Dictionary<IntPtr, Renderer> _shadowRenderers = new();
+
+    private static bool TryGetOurHat(EnemyAgent __instance, out Renderer hatRenderer)
+    {
+        hatRenderer = null;
+        var head = __instance.Anim.GetBoneTransform(HumanBodyBones.Head);
+
+        if (head == null)
+            return false;
+
+        var hat = head.FindChild(XMAS_HAT_OBJ_NAME);
+
+        if (hat == null)
+            return false;
+
+        hatRenderer = hat.GetComponentInChildren<Renderer>();
+
+        if (hatRenderer == null)
+            return false;
+            
+        return true;
+    }
+
+    [HarmonyWrapSafe]
+    [HarmonyPatch(typeof(EnemyAgent), nameof(EnemyAgent.Setup))]
+    internal static class EnemyAgent__Setup__Patch
+    {
+        public static void Postfix(EnemyAgent __instance)
+        {
+            var db = __instance.EnemyData;
+
+            if (!db.name.ContainsIgnoreCase("Shadow"))
+                return;
+
+            if (!TryGetOurHat(__instance, out var hatRenderer))
+                return;
+
+            hatRenderer.forceRenderingOff = true;
+            _shadowRenderers.TryAdd(hatRenderer.Pointer, hatRenderer);
+        }
+    }
+
+    [HarmonyWrapSafe]
+    [HarmonyPatch(typeof(EnemyAgent), nameof(EnemyAgent.OnDead))]
+    internal static class EnemyAgent__OnDead__Patch
+    {
+        public static void Postfix(EnemyAgent __instance)
+        {
+            var db = __instance.EnemyData;
+
+            if (!db.name.ContainsIgnoreCase("Shadow"))
+                return;
+
+            if (!TryGetOurHat(__instance, out var hatRenderer))
+                return;
+            
+            _shadowRenderers.Remove(hatRenderer.Pointer);
+        }
+    }
+    
+    [HarmonyWrapSafe]
+    [HarmonyPatch(typeof(GS_AfterLevel), nameof(GS_AfterLevel.CleanupAfterExpedition))]
+    internal static class GS_AfterLevel__CleanupAfterExpedition__Patch
+    {
+        public static void Postfix()
+        {
+            _shadowRenderers.Clear();
+        }
+    }
+    
+    [HarmonyWrapSafe]
+    [HarmonyPatch(typeof(RenderPipe), nameof(RenderPipe.GatherCommands))]
+    internal static class RenderPipe__GatherCommands__Patch
+    {
+        public static void Postfix(RenderPipe __instance)
+        {
+            var cb = RenderPipe.s_shadowEnemyDepthCMD;
+            var mat = RenderPipe.s_shadowEnemyDepthMaterial;
+            
+            foreach (var (_, renderer) in _shadowRenderers)
+            {
+                cb.DrawRenderer(renderer, mat);
+            }
+        }
+    }
+    */
+
+    private static bool IsOurs(MaterialRef matRef)
+    {
+        var mat = matRef.m_material;
+
+        if (mat.shader.name == "Standard" && mat.Pointer == Plugin.hatMaterial.Pointer)
+            return true;
+        
+        return false;
+    }
+    
+    // This might not be needed but just to be safe I suppose
+    [HarmonyWrapSafe]
+    [HarmonyPatch(typeof(MaterialRef), nameof(MaterialRef.MakeUnique))]
+    internal static class MaterialRef__MakeUnique__Patch
+    {
+        public static bool Prefix(MaterialRef __instance)
+        {
+            return IsOurs(__instance);
+        }
+    }
+    
+    [HarmonyWrapSafe]
+    [HarmonyPatch(typeof(MaterialRef), nameof(MaterialRef.Destroy))]
+    internal static class MaterialRef__Destroy__Patch
+    {
+        public static bool Prefix(MaterialRef __instance)
+        {
+            return IsOurs(__instance);
+        }
     }
 }

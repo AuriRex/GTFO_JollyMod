@@ -31,8 +31,10 @@ public class Plugin : BasePlugin
 #endif
     
     internal static GameObject hat;
+    internal static Material hatMaterial;
     internal static GameObject doorSmall;
     internal static GameObject doorLarge;
+    internal static Texture2D snowflake;
     
     public override void Load()
     {
@@ -41,6 +43,15 @@ public class Plugin : BasePlugin
         _harmony.PatchAll(Assembly.GetExecutingAssembly());
 
         L.LogInfo("Plugin loaded!");
+    }
+
+    public static GameObject GibHatNow(Transform parent)
+    {
+        var hatClone = Object.Instantiate(hat, parent);
+        
+        hatClone.GetComponentInChildren<Renderer>().sharedMaterial = hatMaterial;
+        
+        return hatClone;
     }
     
     public static void OnGameDataInit()
@@ -52,8 +63,10 @@ public class Plugin : BasePlugin
 #endif
 
         hat = LoadAsset(_bundle, "assets/crimmisbs/prefabs/xmas_hat_parent_to_head.prefab").TryCast<GameObject>();
+        hatMaterial = hat.GetComponentInChildren<Renderer>().sharedMaterial;
         doorSmall = LoadAsset(_bundle, "assets/crimmisbs/prefabs/doordeco_small.prefab").TryCast<GameObject>();
         doorLarge = LoadAsset(_bundle, "assets/crimmisbs/prefabs/doordeco_large.prefab").TryCast<GameObject>();
+        snowflake = LoadAsset(_bundle, "assets/crimmisbs/snowflake.png").TryCast<Texture2D>();
         
         _bundle.Unload(false);
     }
