@@ -178,11 +178,14 @@ public static class Patches
     {
         public static void Postfix(LG_SecurityDoor __instance)
         {
-            SetupDoor(__instance.Gate.Type, __instance.transform);
+            var animatorName = __instance.m_anim.TryCast<LG_SecurityDoor_Anim>()?.m_animator?.name;
+            var isBulkheadDoor = !string.IsNullOrWhiteSpace(animatorName) && animatorName.StartsWith("Bulkhead_Door_");
+            
+            SetupDoor(__instance.Gate.Type, __instance.transform, isBulkheadDoor ? 1.5f : 0.5f);
         }
     }
     
-    private static void SetupDoor(LG_GateType gateType, Transform parent)
+    private static void SetupDoor(LG_GateType gateType, Transform parent, float offsetZ = 0.5f)
     {
         var prefab = gateType switch
         {
@@ -195,10 +198,10 @@ public static class Patches
             return;
         
         var clone = Object.Instantiate(prefab, parent);
-        clone.transform.localPosition = new Vector3(0, 0, 0.5f);
+        clone.transform.localPosition = new Vector3(0, 0, offsetZ);
             
         var clone2 = Object.Instantiate(prefab, parent);
-        clone2.transform.localPosition = new Vector3(0, 0, -0.5f);
+        clone2.transform.localPosition = new Vector3(0, 0, -offsetZ);
         clone2.transform.localRotation = Quaternion.Euler(0, 180, 0);
     }
 
@@ -291,17 +294,19 @@ public static class Patches
     }
     */
 
+    /*
     private static bool IsOurs(MaterialRef matRef)
     {
         var mat = matRef.m_material;
 
         if (mat.shader.name == "Standard" && mat.Pointer == Plugin.hatMaterial.Pointer)
             return true;
-        
+
         return false;
     }
-    
+
     // This might not be needed but just to be safe I suppose
+    // Seems to break modded enemies, removing for now
     [HarmonyWrapSafe]
     [HarmonyPatch(typeof(MaterialRef), nameof(MaterialRef.MakeUnique))]
     internal static class MaterialRef__MakeUnique__Patch
@@ -311,7 +316,7 @@ public static class Patches
             return !IsOurs(__instance);
         }
     }
-    
+
     [HarmonyWrapSafe]
     [HarmonyPatch(typeof(MaterialRef), nameof(MaterialRef.Destroy))]
     internal static class MaterialRef__Destroy__Patch
@@ -321,4 +326,5 @@ public static class Patches
             return !IsOurs(__instance);
         }
     }
+    */
 }
