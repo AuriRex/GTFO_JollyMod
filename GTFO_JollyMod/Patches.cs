@@ -13,6 +13,7 @@ namespace JollyMod;
 
 public static class Patches
 {
+    public const string SP_BLOOMENABLED = "_BloomEnabled";
     internal const string XMAS_HAT_OBJ_NAME = "XMas_Hat_Parent_To_Head(Clone)";
     
     [HarmonyWrapSafe]
@@ -205,6 +206,19 @@ public static class Patches
         clone2.transform.localRotation = Quaternion.Euler(0, 180, 0);
     }
 
+    [HarmonyWrapSafe]
+    [HarmonyPatch(typeof(CellSettingsApply), nameof(CellSettingsApply.ApplyBloomEnabled))]
+    internal static class CellSettingsApply__ApplyBloomEnabled__Patch
+    {
+        public static void Postfix(bool value)
+        {
+            // Adjusting emission values in the shader because if we use the full range it gets washed out
+            // but if we limit it to 10% it looks very un-jolly on bloom enabled frames ...
+            Shader.SetGlobalFloat(SP_BLOOMENABLED, value ? 1f : 0f);
+            Plugin.L.LogDebug($"Setting global shader param '{SP_BLOOMENABLED}' to {value}.");
+        }
+    }
+    
     // WIP Shadow render code, seems like I am missing something - does not work o7
     /*
     private static Dictionary<IntPtr, Renderer> _shadowRenderers = new();

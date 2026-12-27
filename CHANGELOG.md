@@ -1,7 +1,7 @@
 # Changelog
 ## v1.0.2
 * Fixed Bulkhead Doors not being festive enough
-* Fixed possible HDR shader issue
+* Fixed colors being washed out with bloom off
 * Better modded enemy compatibility
 ## v1.0.1
 * Fixed material issue
